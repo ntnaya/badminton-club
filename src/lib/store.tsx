@@ -1,18 +1,57 @@
 "use client";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { initialSessions, type Session } from "./mock-data";
 import { finishGame, type QueueState } from "./queue";
+
+export type Match = { id: string; court: number; a: string[]; b: string[]; scoreA: number; scoreB: number };
+const SAVE_KEY = "badminton-demo-v1";
 
 function useMockStore() {
   const [sessions, setSessions] = useState<Session[]>(initialSessions);
   const [queue, setQueue] = useState<QueueState>({ courts: [["ต้น", "มายด์", "บอส", "แพร"], ["นัท", "ฝน", "เจ", "อิง"]], waiting: ["โอ๊ต", "พลอย"], games: {} });
   const [bill, setBill] = useState({ court: 600, shuttles: 8 });
   const [paid, setPaid] = useState<string[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [scores, setScores] = useState<[number, number][]>([[0, 0], [0, 0]]);
+  const [ready, setReady] = useState(false);
+
+  // เก็บข้อมูลเดโมไว้ในเบราว์เซอร์นี้ รีเฟรชแล้วไม่หาย
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- โหลดครั้งเดียวหลัง mount กัน hydration ไม่ตรง */
+    try {
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
+      if (d) { setSessions(d.sessions); setQueue(d.queue); setBill(d.bill); setPaid(d.paid); setMatches(d.matches); setScores(d.scores); }
+    } catch {}
+    setReady(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ sessions, queue, bill, paid, matches, scores })); } catch {}
+  }, [ready, sessions, queue, bill, paid, matches, scores]);
+
+  const resetScore = (i: number) => setScores((all) => all.map((s, k) => (k === i ? [0, 0] : s)));
+
   return {
-    sessions, queue, bill, setBill, paid,
+    sessions, matches, scores, queue, bill, setBill, paid,
     addSession: (s: Omit<Session, "id" | "players">) => setSessions((all) => [...all, { ...s, id: crypto.randomUUID?.() ?? String(Date.now()), players: [] }]),
     join: (id: string, name: string) => setSessions((all) => all.map((s) => (s.id === id && !s.players.includes(name) ? { ...s, players: [...s.players, name] } : s))),
-    finish: (i: number) => setQueue((q) => finishGame(q, i)),
+    leave: (id: string, name: string) => setSessions((all) => all.map((s) => (s.id === id ? { ...s, players: s.players.filter((p) => p !== name) } : s))),
+    addPoint: (court: number, team: 0 | 1, delta: number) => setScores((all) => all.map((s, k) => {
+      if (k !== court) return s;
+      const next: [number, number] = [s[0], s[1]];
+      next[team] = Math.min(30, Math.max(0, next[team] + delta));
+      return next;
+    })),
+    addShuttle: () => setBill((b) => ({ ...b, shuttles: b.shuttles + 1 })),
+    removeMatch: (id: string) => setMatches((all) => all.filter((m) => m.id !== id)),
+    finish: (i: number) => {
+      const [scoreA, scoreB] = scores[i];
+      const c = queue.courts[i];
+      if (scoreA !== scoreB) setMatches((all) => [{ id: `${Date.now()}-${i}`, court: i + 1, a: c.slice(0, 2), b: c.slice(2), scoreA, scoreB }, ...all]);
+      setQueue((q) => finishGame(q, i));
+      resetScore(i);
+    },
     togglePaid: (n: string) => setPaid((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n])),
   };
 }

@@ -32,6 +32,7 @@ export default function Home() {
         <Card className="bg-violet-200"><b className="text-3xl">{Object.values(queue.games).reduce((a, b) => a + b, 0) / 4}</b>เกมที่จบวันนี้</Card>
         <Card className="bg-green-200"><b className="text-3xl">{sessions.length}</b>รอบเดือนนี้</Card>
       </div>
+      <Button asChild variant="outline"><Link href="/scores">ดูสกอร์วันนี้</Link></Button>
       <Card className="flex-row items-center justify-between"><b>ชวนเพื่อนมาเติม</b><Button onClick={share}>คัดลอกลิงก์</Button></Card>
       <p role="status" className="text-center text-sm font-bold">{msg}</p>
     </>

@@ -1,5 +1,6 @@
 "use client";
 import { Minus, Plus } from "lucide-react";
+import { LineButton } from "@/components/line-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/input";
@@ -10,10 +11,12 @@ export default function BillPage() {
   const { bill, setBill, queue, paid, togglePaid } = useStore();
   const players = [...queue.courts.flat(), ...queue.waiting];
   const each = Math.ceil((bill.court + bill.shuttles * SHUTTLE_PRICE) / players.length);
+  const summary = [`ค่าก๊วนวันนี้ คนละ ${each} บาท`, `ค่าสนาม ${bill.court} + ลูก ${bill.shuttles} ลูก ÷ ${players.length} คน`, `ยังไม่จ่าย: ${players.filter((n) => !paid.includes(n)).join(", ") || "ครบแล้ว"}`].join("\n");
   return (
     <>
       <h1 className="text-3xl font-bold">หารค่าก๊วน</h1>
       <Card className="items-center bg-primary text-white"><p>คนละ</p><b className="text-6xl">฿{each}</b><p className="text-sm">ค่าสนาม {bill.court} + ลูก {bill.shuttles} ลูก ÷ {players.length} คน</p></Card>
+      <LineButton label="แชร์ยอดเข้า LINE" text={summary} path="/bill/" />
       <Card>
         <Field id="court" label="ค่าสนาม (บาท)" type="number" min={0} value={bill.court || ""} onChange={(e) => setBill({ ...bill, court: Math.max(0, Number(e.target.value)) })} />
         <div className="flex items-center justify-between"><b className="text-sm">ลูกแบด (ลูกละ {SHUTTLE_PRICE})</b><div className="flex items-center gap-3">
